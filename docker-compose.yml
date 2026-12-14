@@ -1,0 +1,45 @@
+# docker compose up -d        -> IB Gateway (PAPER) + ORB bot in ib_paper mode
+# Credentials come from .env (copy .env.example). See README "Run with Docker".
+#
+# Live trading is deliberately NOT wired here: the gateway is hard-coded to paper and the bot
+# connects to the gateway's paper port. Going live requires the owner to edit this file AND
+# set TRADING_MODE=live + LIVE_TRADING_CONFIRMED=true (see README "Live mode lock").
+services:
+  ib-gateway:
+    image: ghcr.io/gnzsnz/ib-gateway:stable
+    restart: unless-stopped
+    environment:
+      TWS_USERID: ${TWS_USERNAME:?set TWS_USERNAME in .env}
+      TWS_PASSWORD: ${TWS_PASSWORD:?set TWS_PASSWORD in .env}
+      TRADING_MODE: paper                 # hard-coded: never live from this file
+      READ_ONLY_API: "no"
+      TWOFA_TIMEOUT_ACTION: restart
+      AUTO_RESTART_TIME: "11:45 PM"
+      RELOGIN_AFTER_TWOFA_TIMEOUT: "yes"
+      TIME_ZONE: America/New_York
+      TZ: America/New_York
+    ports:
+      - "127.0.0.1:4002:4004"             # paper API, localhost only (for running the bot outside Docker)
+      - "127.0.0.1:5900:5900"             # VNC (set VNC_SERVER_PASSWORD to enable)
+
+  orb-bot:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped               # also restarts after the daily exit (contract roll)
+    depends_on:
+      - ib-gateway
+    env_file: .env
+    environment:
+      TRADING_MODE: ib_paper
+      LIVE_TRADING_CONFIRMED: "false"
+      IB_HOST: ib-gateway
+      IB_PORT: "4004"                     # gnzsnz image: 4004 = paper API inside the network
+      ORB_HALT_FILE: /app/control/HALT
+      ORB_LOG_DIR: /app/logs
+      ORB_GUARD_INTERVAL_SECS: "5"
+      ORB_DAILY_EXIT_TIME: "17:05"
+      TZ: America/New_York
+    volumes:
+      - ./logs:/app/logs
+      - ./control:/app/control

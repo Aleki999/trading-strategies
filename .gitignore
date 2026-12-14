@@ -11,3 +11,7 @@ catalog/
 *.parquet
 logs/
 .pytest_cache/
+HALT
+control/*
+!control/.gitkeep
+*.egg-info/
