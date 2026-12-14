@@ -1,0 +1,3 @@
+pandas>=2.2
+numpy>=1.26
+nautilus_trader>=1.231  # only for orb_nautilus.py / run_nautilus_backtest.py
